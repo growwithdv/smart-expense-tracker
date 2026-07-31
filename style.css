@@ -1,0 +1,615 @@
+/* =====================================================================
+   SMART EXPENSE TRACKER — STYLESHEET
+   ---------------------------------------------------------------------
+   Design concept: a physical ledger / receipt book brought to screen.
+   Paper-toned background, deep pine-green ink for structure, a rust-red
+   for outgoing money, and monospaced figures everywhere a number is
+   money (like a receipt printer / accounting ledger would set them).
+
+   Sections in this file:
+     1. Design tokens (CSS variables)
+     2. Global resets & base typography
+     3. Layout shell (sidebar + main)
+     4. Sidebar & navigation
+     5. Summary "receipt" cards (signature element)
+     6. Chart panels
+     7. Transactions table
+     8. Modal / form
+     9. Buttons & small utilities
+     10. Responsive breakpoints
+   ===================================================================== */
+
+/* ---------------------------------------------------------------------
+   1. DESIGN TOKENS
+   All colors, fonts, spacing and radii are declared once here so the
+   rest of the file (and any future edits) stay consistent.
+--------------------------------------------------------------------- */
+:root {
+  /* Palette */
+  --bg: #EDEFE8;            /* pale sage-paper background            */
+  --surface: #FFFFFF;        /* cards, panels, modal                  */
+  --surface-soft: #F5F6F1;   /* table stripes, subtle fills           */
+  --ink: #16241C;            /* near-black pine ink — primary text    */
+  --ink-muted: #5B6B60;      /* secondary text                        */
+  --line: #DADFD2;           /* hairline borders                      */
+  --accent: #35694C;         /* deep pine green — brand / income      */
+  --accent-soft: #E4EEE7;    /* light green fill (income tint)        */
+  --warn: #B24B32;           /* rust red — expenses                   */
+  --warn-soft: #F6E7E2;      /* light rust fill (expense tint)        */
+
+  /* Typography */
+  --font-display: "Space Grotesk", sans-serif;
+  --font-body: "Inter", sans-serif;
+  --font-mono: "IBM Plex Mono", monospace;
+
+  /* Spacing / shape */
+  --radius-sm: 8px;
+  --radius-md: 14px;
+  --radius-lg: 20px;
+  --shadow-card: 0 1px 2px rgba(22, 36, 28, 0.06), 0 8px 24px rgba(22, 36, 28, 0.06);
+}
+
+/* ---------------------------------------------------------------------
+   2. GLOBAL RESETS & BASE TYPOGRAPHY
+--------------------------------------------------------------------- */
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html {
+  /* Smooth scroll, but respect users who prefer reduced motion */
+  scroll-behavior: smooth;
+}
+
+body {
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--font-body);
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+
+h1, h2, h3 {
+  font-family: var(--font-display);
+  letter-spacing: -0.01em;
+  color: var(--ink);
+}
+
+.muted {
+  color: var(--ink-muted);
+  font-size: 0.875rem;
+}
+
+/* Visible keyboard focus for accessibility, everywhere */
+button:focus-visible,
+input:focus-visible,
+select:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* Respect users who prefer less motion */
+@media (prefers-reduced-motion: reduce) {
+  * { animation: none !important; transition: none !important; }
+}
+
+/* ---------------------------------------------------------------------
+   3. LAYOUT SHELL
+--------------------------------------------------------------------- */
+.app {
+  display: grid;
+  grid-template-columns: 250px 1fr;
+  min-height: 100vh;
+}
+
+.main {
+  padding: 32px 40px 64px;
+  max-width: 1100px;
+}
+
+/* ---------------------------------------------------------------------
+   4. SIDEBAR & NAVIGATION
+--------------------------------------------------------------------- */
+.sidebar {
+  background: var(--ink);
+  color: #EDEFE8;
+  padding: 28px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 32px;
+  position: sticky;
+  top: 0;
+  height: 100vh;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.brand__mark {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: var(--radius-sm);
+  background: var(--accent);
+  color: #fff;
+  font-family: var(--font-mono);
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+.brand__text {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.2;
+  font-family: var(--font-display);
+}
+
+.brand__text span {
+  font-size: 0.8rem;
+  color: #A9B7AC;
+}
+
+.nav {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.nav__item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: none;
+  border: none;
+  color: #C9D3CB;
+  font-family: var(--font-body);
+  font-size: 0.95rem;
+  text-align: left;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.nav__item:hover {
+  background: rgba(255, 255, 255, 0.06);
+  color: #fff;
+}
+
+.nav__item.is-active {
+  background: var(--accent);
+  color: #fff;
+}
+
+.sidebar__footer {
+  margin-top: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.sidebar__footer label {
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: #A9B7AC;
+}
+
+.sidebar__footer select {
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  color: #fff;
+  padding: 8px 10px;
+  border-radius: var(--radius-sm);
+  font-family: var(--font-mono);
+}
+
+/* ---------------------------------------------------------------------
+   5. SUMMARY "RECEIPT" CARDS — the page's signature element.
+   Each card mimics a torn receipt: a dashed perforation line and a
+   scalloped (semi-circle bite) bottom edge, built with a repeating
+   radial-gradient mask so no extra markup or images are needed.
+--------------------------------------------------------------------- */
+.summary {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 20px;
+  margin: 28px 0;
+}
+
+.receipt-card {
+  position: relative;
+  background: var(--surface);
+  border-radius: var(--radius-md) var(--radius-md) 0 0;
+  padding: 20px 22px 26px;
+  box-shadow: var(--shadow-card);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  overflow: hidden;
+}
+
+.receipt-card__label {
+  font-size: 0.8rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--ink-muted);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.receipt-card__value {
+  font-family: var(--font-mono);
+  font-size: 1.9rem;
+  font-weight: 600;
+}
+
+.receipt-card__hint {
+  font-size: 0.8rem;
+  color: var(--ink-muted);
+}
+
+.receipt-card--income .receipt-card__value { color: var(--accent); }
+.receipt-card--expense .receipt-card__value { color: var(--warn); }
+
+/* The scalloped "torn receipt" bottom edge, made from repeating circular
+   bites cut out of the card using a mask image. Purely decorative. */
+.receipt-card__perforation {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 14px;
+  background: var(--bg);
+  -webkit-mask-image: radial-gradient(circle at 7px 0, transparent 7px, black 7.5px);
+  mask-image: radial-gradient(circle at 7px 0, transparent 7px, black 7.5px);
+  -webkit-mask-size: 14px 14px;
+  mask-size: 14px 14px;
+  -webkit-mask-repeat: repeat-x;
+  mask-repeat: repeat-x;
+}
+
+/* ---------------------------------------------------------------------
+   6. CHART PANELS
+--------------------------------------------------------------------- */
+.charts {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 20px;
+  margin-bottom: 28px;
+}
+
+.panel {
+  background: var(--surface);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-card);
+  padding: 22px 24px;
+}
+
+.panel__head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  margin-bottom: 14px;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.panel__head h2 {
+  font-size: 1.05rem;
+}
+
+.chart-wrap {
+  position: relative;
+  height: 240px;
+}
+
+.empty-state {
+  text-align: center;
+  color: var(--ink-muted);
+  font-size: 0.9rem;
+  padding: 20px 0 4px;
+}
+
+/* ---------------------------------------------------------------------
+   7. TRANSACTIONS TABLE
+--------------------------------------------------------------------- */
+.panel--table {
+  margin-bottom: 40px;
+}
+
+.table-controls {
+  display: flex;
+  gap: 10px;
+}
+
+.table-controls input,
+.table-controls select {
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  padding: 8px 12px;
+  font-family: var(--font-body);
+  font-size: 0.9rem;
+  background: var(--surface-soft);
+}
+
+.table-wrap {
+  overflow-x: auto;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  margin-top: 12px;
+}
+
+thead th {
+  text-align: left;
+  font-size: 0.78rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--ink-muted);
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--line);
+}
+
+tbody td {
+  padding: 12px;
+  border-bottom: 1px solid var(--line);
+  font-size: 0.92rem;
+}
+
+tbody tr:hover {
+  background: var(--surface-soft);
+}
+
+.align-right { text-align: right; }
+
+.cat-tag {
+  display: inline-block;
+  font-size: 0.75rem;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: var(--surface-soft);
+  color: var(--ink-muted);
+  border: 1px solid var(--line);
+}
+
+.amount {
+  font-family: var(--font-mono);
+  font-weight: 600;
+  text-align: right;
+  display: block;
+}
+
+.amount--income { color: var(--accent); }
+.amount--expense { color: var(--warn); }
+
+.delete-btn {
+  background: none;
+  border: none;
+  color: var(--ink-muted);
+  cursor: pointer;
+  font-size: 1rem;
+  padding: 4px;
+  border-radius: 6px;
+}
+
+.delete-btn:hover {
+  color: var(--warn);
+  background: var(--warn-soft);
+}
+
+/* ---------------------------------------------------------------------
+   8. MODAL / FORM
+--------------------------------------------------------------------- */
+.modal-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(22, 36, 28, 0.45);
+  display: none; /* toggled to flex via JS */
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  z-index: 50;
+}
+
+.modal-overlay.is-open {
+  display: flex;
+}
+
+.modal {
+  background: var(--surface);
+  border-radius: var(--radius-lg);
+  width: 100%;
+  max-width: 420px;
+  padding: 24px 26px 28px;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.25);
+}
+
+.modal__head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 18px;
+}
+
+.modal__close {
+  background: none;
+  border: none;
+  font-size: 1.1rem;
+  color: var(--ink-muted);
+  cursor: pointer;
+}
+
+#transactionForm label {
+  display: block;
+  font-size: 0.8rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--ink-muted);
+  margin: 14px 0 6px;
+}
+
+#transactionForm input,
+#transactionForm select {
+  width: 100%;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  padding: 10px 12px;
+  font-family: var(--font-body);
+  font-size: 0.95rem;
+  background: var(--surface-soft);
+}
+
+.form-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.type-toggle {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.type-toggle__btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 10px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--line);
+  background: var(--surface-soft);
+  color: var(--ink-muted);
+  cursor: pointer;
+  font-size: 0.9rem;
+}
+
+.type-toggle__btn.is-active[data-type="expense"] {
+  background: var(--warn-soft);
+  border-color: var(--warn);
+  color: var(--warn);
+}
+
+.type-toggle__btn.is-active[data-type="income"] {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+/* ---------------------------------------------------------------------
+   9. BUTTONS & UTILITIES
+--------------------------------------------------------------------- */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  border: none;
+  border-radius: var(--radius-sm);
+  padding: 10px 16px;
+  font-family: var(--font-body);
+  font-size: 0.9rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: filter 0.15s ease, transform 0.05s ease;
+}
+
+.btn:active { transform: translateY(1px); }
+
+.btn--primary {
+  background: var(--accent);
+  color: #fff;
+}
+
+.btn--primary:hover { filter: brightness(1.08); }
+
+.btn--ghost {
+  background: transparent;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  color: #C9D3CB;
+}
+
+.btn--danger:hover {
+  border-color: var(--warn);
+  color: #E88E7B;
+}
+
+.btn--block {
+  width: 100%;
+  justify-content: center;
+  margin-top: 22px;
+}
+
+.topbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+/* ---------------------------------------------------------------------
+   10. RESPONSIVE BREAKPOINTS
+--------------------------------------------------------------------- */
+
+/* Tablet: stack charts, tighten padding */
+@media (max-width: 900px) {
+  .charts {
+    grid-template-columns: 1fr;
+  }
+
+  .main {
+    padding: 24px 22px 48px;
+  }
+}
+
+/* Mobile: sidebar becomes a horizontal top bar, cards stack */
+@media (max-width: 680px) {
+  .app {
+    grid-template-columns: 1fr;
+  }
+
+  .sidebar {
+    position: relative;
+    height: auto;
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    padding: 16px 20px;
+  }
+
+  .nav {
+    flex-direction: row;
+  }
+
+  .nav__item span,
+  .nav__item { font-size: 0; gap: 0; padding: 10px; }
+  .nav__item i { font-size: 1.1rem; }
+
+  .sidebar__footer {
+    display: none; /* keep mobile bar compact; currency/clear still reachable via desktop */
+  }
+
+  .summary {
+    grid-template-columns: 1fr;
+  }
+
+  .form-row {
+    grid-template-columns: 1fr;
+  }
+
+  .table-controls {
+    flex-direction: column;
+  }
+}

@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <!-- ============================================================
+       DOCUMENT HEAD
+       Sets up character encoding, responsive viewport, page title,
+       fonts, icon library, our stylesheet, and the Chart.js library
+       (loaded from a CDN so we don't have to bundle it ourselves).
+     ============================================================ -->
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Smart Expense Tracker</title>
+  <meta name="description" content="A modern, offline-friendly expense tracker with charts and local storage." />
+
+  <!-- Google Fonts: Space Grotesk (display), Inter (body), IBM Plex Mono (numbers/ledger figures) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&family=IBM+Plex+Mono:wght@500;600&display=swap" rel="stylesheet" />
+
+  <!-- Phosphor icons (lightweight icon font/SVG set via CDN) -->
+  <link rel="stylesheet" href="style.css" />
+
+  <!-- Our own stylesheet -->
+  <link rel="stylesheet" href="style.css" />
+
+  <!-- Chart.js library, used to draw the doughnut (category) and line (trend) charts -->
+  <script src="app.js"></script>
+</head>
+<body>
+
+  <!-- ============================================================
+       APP SHELL
+       Two-column layout: a fixed sidebar (brand + nav) and the
+       main content area (summary cards, charts, form, table).
+       On small screens the sidebar collapses into a top bar
+       (handled in style.css via media queries).
+     ============================================================ -->
+  <div class="app">
+
+    <!-- ---------- SIDEBAR ---------- -->
+    <aside class="sidebar">
+      <div class="brand">
+        <span class="brand__mark">SE</span>
+        <div class="brand__text">
+          <strong>Smart Expense</strong>
+          <span>Tracker</span>
+        </div>
+      </div>
+
+      <nav class="nav">
+        <button class="nav__item is-active" data-view="dashboard">
+          <i class="ph-squares-four"></i> Dashboard
+        </button>
+        <button class="nav__item" data-view="transactions">
+          <i class="ph-list-bullets"></i> Transactions
+        </button>
+        <button class="nav__item" data-view="budget">
+          <i class="ph-piggy-bank"></i> Budget
+        </button>
+      </nav>
+
+      <!-- Currency selector: lets the user pick a currency symbol used throughout the UI -->
+      <div class="sidebar__footer">
+        <label for="currencySelect">Currency</label>
+        <select id="currencySelect">
+          <option value="$">USD ($)</option>
+          <option value="€">EUR (€)</option>
+          <option value="£">GBP (£)</option>
+          <option value="৳">BDT (৳)</option>
+          <option value="₹">INR (₹)</option>
+        </select>
+
+        <button id="clearDataBtn" class="btn btn--ghost btn--danger">
+          <i class="ph-trash"></i> Clear all data
+        </button>
+      </div>
+    </aside>
+
+    <!-- ---------- MAIN CONTENT ---------- -->
+    <main class="main">
+
+      <!-- Top bar: page title + quick "Add expense" trigger (mobile-friendly) -->
+      <header class="topbar">
+        <div>
+          <h1>Dashboard</h1>
+          <p class="muted">Track every taka, dollar, and cent — automatically saved on this device.</p>
+        </div>
+        <button id="openFormBtn" class="btn btn--primary">
+          <i class="ph-plus"></i> Add Transaction
+        </button>
+      </header>
+
+      <!-- ---------- SUMMARY CARDS (receipt-style) ---------- -->
+      <section class="summary" aria-label="Financial summary">
+
+        <div class="receipt-card">
+          <span class="receipt-card__label">Total Balance</span>
+          <span class="receipt-card__value" id="totalBalance">$0.00</span>
+          <span class="receipt-card__hint">Income minus expenses</span>
+          <div class="receipt-card__perforation"></div>
+        </div>
+
+        <div class="receipt-card receipt-card--income">
+          <span class="receipt-card__label"><i class="ph-arrow-down-left"></i> Total Income</span>
+          <span class="receipt-card__value" id="totalIncome">$0.00</span>
+          <span class="receipt-card__hint" id="incomeCount">0 entries</span>
+          <div class="receipt-card__perforation"></div>
+        </div>
+
+        <div class="receipt-card receipt-card--expense">
+          <span class="receipt-card__label"><i class="ph-arrow-up-right"></i> Total Expenses</span>
+          <span class="receipt-card__value" id="totalExpense">$0.00</span>
+          <span class="receipt-card__hint" id="expenseCount">0 entries</span>
+          <div class="receipt-card__perforation"></div>
+        </div>
+
+      </section>
+
+      <!-- ---------- CHARTS ---------- -->
+      <section class="charts">
+        <div class="panel panel--chart">
+          <div class="panel__head">
+            <h2>Spending by Category</h2>
+            <span class="muted">Where your money goes</span>
+          </div>
+          <div class="chart-wrap">
+            <canvas id="categoryChart" role="img" aria-label="Doughnut chart of spending by category"></canvas>
+          </div>
+          <p class="empty-state" id="categoryEmpty">No expenses yet — add one to see the breakdown.</p>
+        </div>
+
+        <div class="panel panel--chart">
+          <div class="panel__head">
+            <h2>Income vs. Expense Trend</h2>
+            <span class="muted">Last 6 months</span>
+          </div>
+          <div class="chart-wrap">
+            <canvas id="trendChart" role="img" aria-label="Line chart of income and expense trend over time"></canvas>
+          </div>
+        </div>
+      </section>
+
+      <!-- ---------- TRANSACTIONS TABLE ---------- -->
+      <section class="panel panel--table">
+        <div class="panel__head">
+          <h2>Recent Transactions</h2>
+          <div class="table-controls">
+            <input type="search" id="searchInput" placeholder="Search transactions…" />
+            <select id="filterType">
+              <option value="all">All</option>
+              <option value="income">Income</option>
+              <option value="expense">Expense</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="table-wrap">
+          <table id="transactionTable">
+            <thead>
+              <tr>
+                <th>Description</th>
+                <th>Category</th>
+                <th>Date</th>
+                <th class="align-right">Amount</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody id="transactionBody">
+              <!-- Rows are injected here by js/app.js -->
+            </tbody>
+          </table>
+          <p class="empty-state" id="tableEmpty">No transactions recorded yet.</p>
+        </div>
+      </section>
+
+    </main>
+  </div>
+
+  <!-- ============================================================
+       ADD TRANSACTION MODAL
+       Hidden by default (see .modal-overlay in CSS), toggled by JS.
+     ============================================================ -->
+  <div class="modal-overlay" id="modalOverlay">
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+      <div class="modal__head">
+        <h2 id="modalTitle">Add Transaction</h2>
+        <button class="modal__close" id="closeFormBtn" aria-label="Close">
+          <i class="ph-x"></i>
+        </button>
+      </div>
+
+      <form id="transactionForm">
+        <!-- Toggle between Expense / Income -->
+        <div class="type-toggle">
+          <button type="button" class="type-toggle__btn is-active" data-type="expense">
+            <i class="ph-arrow-up-right"></i> Expense
+          </button>
+          <button type="button" class="type-toggle__btn" data-type="income">
+            <i class="ph-arrow-down-left"></i> Income
+          </button>
+        </div>
+        <input type="hidden" id="typeInput" value="expense" />
+
+        <label for="descriptionInput">Description</label>
+        <input type="text" id="descriptionInput" placeholder="e.g. Campus canteen lunch" required />
+
+        <div class="form-row">
+          <div>
+            <label for="amountInput">Amount</label>
+            <input type="number" id="amountInput" step="0.01" min="0.01" placeholder="0.00" required />
+          </div>
+          <div>
+            <label for="dateInput">Date</label>
+            <input type="date" id="dateInput" required />
+          </div>
+        </div>
+
+        <label for="categoryInput">Category</label>
+        <select id="categoryInput">
+          <option>Food</option>
+          <option>Transport</option>
+          <option>Books &amp; Supplies</option>
+          <option>Rent</option>
+          <option>Subscriptions</option>
+          <option>Entertainment</option>
+          <option>Salary</option>
+          <option>Scholarship</option>
+          <option>Other</option>
+        </select>
+
+        <button type="submit" class="btn btn--primary btn--block">
+          <i class="ph-check"></i> Save Transaction
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Our application logic: loaded last so the DOM above already exists -->
+  <script src="js/app.js"></script>
+</body>
+</html>
